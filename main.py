@@ -4,35 +4,35 @@ from crewai import Agent, Task, Crew
 from github import Github
 import uuid
 
-# Prompt user for the project idea
+
 PROJECT_IDEA = input("Enter your project idea (e.g., 'A note-taking app with user authentication'): ").strip()
 if not PROJECT_IDEA:
     raise ValueError("Project idea cannot be empty. Please provide a valid project idea.")
 
-# Check if OPENAI_API_KEY is set
+
 if not os.getenv("OPENAI_API_KEY"):
     raise EnvironmentError(
         "OPENAI_API_KEY environment variable is not set. Set it using 'export OPENAI_API_KEY=your-key'.")
 
-# Check if GITHUB_TOKEN is set
+
 if not os.getenv("GITHUB_TOKEN"):
     raise EnvironmentError(
         "GITHUB_TOKEN environment variable is not set. Set it using 'export GITHUB_TOKEN=your-token'.")
 
-# Initialize LLM with error handling
+
 try:
     llm = ChatOpenAI(model="gpt-4o", temperature=0.7)
 except Exception as e:
     raise Exception(f"Failed to initialize ChatOpenAI: {str(e)}")
 
-# Project directory setup
+
 PROJECT_DIR = "auto_project"
 os.makedirs(PROJECT_DIR, exist_ok=True)
 os.makedirs(f"{PROJECT_DIR}/frontend", exist_ok=True)
 os.makedirs(f"{PROJECT_DIR}/backend", exist_ok=True)
 os.makedirs(f"{PROJECT_DIR}/docs", exist_ok=True)
 
-# GitHub setup
+
 REPO_NAME = f"auto-project-{uuid.uuid4().hex[:8]}"
 
 # Agent 1: Project Manager
@@ -149,7 +149,7 @@ task7 = Task(
 )
 
 
-# Custom callback for GitHub push
+
 def push_to_github(output):
     try:
         g = Github(os.getenv("GITHUB_TOKEN"))
