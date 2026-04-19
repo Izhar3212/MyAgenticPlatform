@@ -1,0 +1,5 @@
+graph TD;
+    A[Frontend] --> B{Backend};
+    C[Database] --> B;
+    B --> A;
+    D[AWS EC2 Instances] --> B;

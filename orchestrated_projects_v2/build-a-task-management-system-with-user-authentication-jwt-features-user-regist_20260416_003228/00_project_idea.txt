@@ -1,0 +1,1 @@
+Build a task management system with user authentication (JWT). Features: user registration/login, create/edit/delete tasks, mark tasks as complete, assign tasks to users. Use FastAPI for backend, SQLite for database, and React for frontend. Include API documentation with Swagger.

@@ -1,186 +1,159 @@
 import os
-from langchain_openai import ChatOpenAI
-from crewai import Agent, Task, Crew
+import subprocess
+import shutil
+import sys
+import re
+from crewai import Agent, Task, Crew, Process, LLM
 from github import Github
-import uuid
 
+# ============================================================
+# CONFIGURATION
+# ============================================================
+GITHUB_TOKEN = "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"   # <-- REPLACE with your token
+OLLAMA_MODEL = "codellama:7b"
+OLLAMA_BASE_URL = "http://localhost:11434/v1"
+PROJECT_FOLDER = "generated_project"
 
-PROJECT_IDEA = input("Enter your project idea (e.g., 'A note-taking app with user authentication'): ").strip()
-if not PROJECT_IDEA:
-    raise ValueError("Project idea cannot be empty. Please provide a valid project idea.")
+# ============================================================
+# HELPER FUNCTIONS
+# ============================================================
+def check_virtual_env():
+    import sys
+    if sys.prefix == sys.base_prefix:
+        print("⚠️ WARNING: You are not in a virtual environment.")
+        print("   Run '.venv\\Scripts\\activate' first.\n")
 
-
-if not os.getenv("OPENAI_API_KEY"):
-    raise EnvironmentError(
-        "OPENAI_API_KEY environment variable is not set. Set it using 'export OPENAI_API_KEY=your-key'.")
-
-
-if not os.getenv("GITHUB_TOKEN"):
-    raise EnvironmentError(
-        "GITHUB_TOKEN environment variable is not set. Set it using 'export GITHUB_TOKEN=your-token'.")
-
-
-try:
-    llm = ChatOpenAI(model="gpt-4o", temperature=0.7)
-except Exception as e:
-    raise Exception(f"Failed to initialize ChatOpenAI: {str(e)}")
-
-
-PROJECT_DIR = "auto_project"
-os.makedirs(PROJECT_DIR, exist_ok=True)
-os.makedirs(f"{PROJECT_DIR}/frontend", exist_ok=True)
-os.makedirs(f"{PROJECT_DIR}/backend", exist_ok=True)
-os.makedirs(f"{PROJECT_DIR}/docs", exist_ok=True)
-
-
-REPO_NAME = f"auto-project-{uuid.uuid4().hex[:8]}"
-
-# Agent 1: Project Manager
-project_manager = Agent(
-    role="Project Manager",
-    goal="Define project requirements based on the provided idea.",
-    backstory="Experienced in breaking down project ideas into actionable tasks.",
-    llm=llm,
-    verbose=True
-)
-
-# Agent 2: Architect
-architect = Agent(
-    role="System Architect",
-    goal="Design the technical architecture based on the project requirements.",
-    backstory="Expert in designing scalable systems.",
-    llm=llm,
-    verbose=True
-)
-
-# Agent 3: Frontend Developer
-frontend_dev = Agent(
-    role="Frontend Developer",
-    goal="Generate a complete React frontend with Tailwind CSS for the project idea.",
-    backstory="Expert in building modular, responsive, and user-friendly React applications with Tailwind CSS.",
-    llm=llm,
-    verbose=True
-)
-
-# Agent 4: Backend Developer
-backend_dev = Agent(
-    role="Backend Developer",
-    goal="Generate a secure and scalable FastAPI backend with SQLite for the project idea .",
-    backstory="Proficient in building RESTful APIs with FastAPI, focusing on security and performance.",
-    llm=llm,
-    verbose=True
-)
-
-# Agent 5: Code Reviewer
-code_reviewer = Agent(
-    role="Code Reviewer",
-    goal="Review generated code and provide improvement feedback.",
-    backstory="Detail-oriented expert in code quality.",
-    llm=llm,
-    verbose=True
-)
-
-# Agent 6: Documentation Writer
-doc_writer = Agent(
-    role="Documentation Writer",
-    goal="Write a comprehensive README.md based on the project.",
-    backstory="Experienced in creating technical documentation.",
-    llm=llm,
-    verbose=True
-)
-
-# Agent 7: GitHub Manager
-github_manager = Agent(
-    role="GitHub Manager",
-    goal="Create a GitHub repository and push all files.",
-    backstory="Expert in version control and GitHub automation.",
-    llm=llm,
-    verbose=True
-)
-
-# Tasks
-task1 = Task(
-    description=f"Define requirements for the project idea: '{PROJECT_IDEA}'. Output a JSON file with detailed requirements including features, target users, and scope.",
-    agent=project_manager,
-    expected_output="A JSON file 'requirements.json' with project requirements.",
-    output_file=f"{PROJECT_DIR}/requirements.json"
-)
-
-task2 = Task(
-    description=f"Design the technical architecture for the project based on the requirements in '{PROJECT_DIR}/requirements.json'. Use React with Tailwind CSS for the frontend and FastAPI with SQLite for the backend unless the requirements suggest otherwise. Output a markdown file.",
-    agent=architect,
-    expected_output="A markdown file 'architecture.md' with the architecture.",
-    output_file=f"{PROJECT_DIR}/docs/architecture.md"
-)
-
-task3 = Task(
-    description=f"Generate React and Tailwind CSS code for the UI of the project based on the requirements in '{PROJECT_DIR}/requirements.json'. Save in the frontend directory.",
-    agent=frontend_dev,
-    expected_output="React components and CSS in frontend directory.",
-    output_file=f"{PROJECT_DIR}/frontend/App.jsx"
-)
-
-task4 = Task(
-    description=f"Generate FastAPI code for CRUD operations with SQLite and a requirements.txt file based on the requirements in '{PROJECT_DIR}/requirements.json'. Save in the backend directory.",
-    agent=backend_dev,
-    expected_output="FastAPI code and requirements.txt in backend directory.",
-    output_file=f"{PROJECT_DIR}/backend/main.py"
-)
-
-task5 = Task(
-    description=f"Review the generated frontend and backend code in '{PROJECT_DIR}/frontend' and '{PROJECT_DIR}/backend', providing feedback in a markdown file.",
-    agent=code_reviewer,
-    expected_output="A markdown file 'code_review.md' with feedback.",
-    output_file=f"{PROJECT_DIR}/docs/code_review.md"
-)
-
-task6 = Task(
-    description=f"Write a README.md based on the project requirements in '{PROJECT_DIR}/requirements.json', architecture in '{PROJECT_DIR}/docs/architecture.md', and code review feedback in '{PROJECT_DIR}/docs/code_review.md'.",
-    agent=doc_writer,
-    expected_output="A README.md file in the project root.",
-    output_file=f"{PROJECT_DIR}/README.md"
-)
-
-task7 = Task(
-    description=f"Create a GitHub repository '{REPO_NAME}' and push all files from '{PROJECT_DIR}'.",
-    agent=github_manager,
-    expected_output="Confirmation that the repository was created and files pushed.",
-    callback=lambda output: push_to_github(output)
-)
-
-
-
-def push_to_github(output):
+def check_git_config():
     try:
-        g = Github(os.getenv("GITHUB_TOKEN"))
-        user = g.get_user()
-        repo = user.create_repo(REPO_NAME, private=False)
+        name = subprocess.run(["git", "config", "--global", "user.name"], capture_output=True, text=True, check=False)
+        email = subprocess.run(["git", "config", "--global", "user.email"], capture_output=True, text=True, check=False)
+        if not name.stdout.strip() or not email.stdout.strip():
+            print("⚠️ Git identity not set globally.")
+            print("   Run the following commands once:")
+            print('   git config --global user.email "you@example.com"')
+            print('   git config --global user.name "Your Name"\n')
+    except Exception:
+        pass
 
-        for root, _, files in os.walk(PROJECT_DIR):
-            for file in files:
-                file_path = os.path.join(root, file)
-                with open(file_path, 'r') as f:
-                    content = f.read()
-                repo_path = os.path.relpath(file_path, PROJECT_DIR)
-                repo.create_file(repo_path, f"Add {repo_path}", content, branch="main")
+def force_rmtree(path):
+    if not os.path.exists(path):
+        return
+    for root, dirs, files in os.walk(path):
+        for file in files:
+            file_path = os.path.join(root, file)
+            try:
+                os.chmod(file_path, 0o600)
+            except Exception:
+                pass
+    shutil.rmtree(path, ignore_errors=True)
 
-        return f"Repository '{REPO_NAME}' created and files pushed successfully."
+def create_github_repo(repo_name, description=""):
+    if not GITHUB_TOKEN or GITHUB_TOKEN == "ghp_YOUR_TOKEN_HERE":
+        print("⚠️ No valid GitHub token provided. Skipping repo creation.")
+        return None
+    g = Github(GITHUB_TOKEN)
+    user = g.get_user()
+    try:
+        repo = user.create_repo(repo_name, description=description, private=False)
+        print(f"✅ Created repository: {repo.html_url}")
+        return repo
     except Exception as e:
-        return f"Failed to push to GitHub: {str(e)}"
+        print(f"❌ Failed to create repo: {e}")
+        return None
 
+def push_to_github(repo, local_path, commit_message="Initial commit from AI agents"):
+    os.chdir(local_path)
+    subprocess.run(["git", "init"], check=True)
+    subprocess.run(["git", "remote", "add", "origin", repo.clone_url], check=True)
+    subprocess.run(["git", "add", "."], check=True)
+    subprocess.run(["git", "commit", "-m", commit_message], check=True)
+    subprocess.run(["git", "branch", "-M", "main"], check=True)
+    subprocess.run(["git", "push", "-u", "origin", "main"], check=True)
+    print(f"✅ Pushed code to {repo.html_url}")
 
-# Crew setup
-crew = Crew(
-    agents=[project_manager, architect, frontend_dev, backend_dev, code_reviewer, doc_writer, github_manager],
-    tasks=[task1, task2, task3, task4, task5, task6, task7],
-    verbose=True
-)
+def extract_code_blocks(content):
+    pattern = r"```(\w*)\n(.*?)```"
+    matches = re.findall(pattern, content, re.DOTALL)
+    return matches
 
-# Kickoff the crew
+def parse_filename_from_comment(code, language):
+    lines = code.splitlines()
+    if not lines:
+        return None
+    first_line = lines[0].strip()
+    if language in ['python', 'bash', 'sh', 'py'] and first_line.startswith('#'):
+        potential = first_line[1:].strip()
+        if potential.endswith('.py') or potential.endswith('.js') or potential.endswith('.html') or '/' in potential:
+            return potential
+    elif language in ['javascript', 'js', 'jsx'] and first_line.startswith('//'):
+        potential = first_line[2:].strip()
+        if potential.endswith('.js') or potential.endswith('.jsx'):
+            return potential
+    elif language in ['html', 'xml'] and first_line.startswith('<!--'):
+        potential = first_line[4:-3].strip()
+        if potential.endswith('.html'):
+            return potential
+    return None
+
+def save_files_from_task_output(output_text, task_name, base_folder):
+    raw_path = os.path.join(base_folder, f"{task_name}_raw.md")
+    with open(raw_path, "w", encoding="utf-8") as f:
+        f.write(output_text)
+    code_blocks = extract_code_blocks(output_text)
+    if not code_blocks:
+        print(f"⚠️ No code blocks found in {task_name} output.")
+        return
+    for idx, (lang, code) in enumerate(code_blocks):
+        filename = parse_filename_from_comment(code, lang)
+        if not filename:
+            ext_map = {'python': 'py', 'javascript': 'js', 'jsx': 'jsx', 'html': 'html', 'bash': 'sh', 'json': 'json'}
+            ext = ext_map.get(lang.lower(), 'txt')
+            filename = f"{task_name}_{idx+1}.{ext}"
+        full_path = os.path.join(base_folder, filename)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        with open(full_path, "w", encoding="utf-8") as f:
+            f.write(code.strip())
+        print(f"   📄 Wrote {filename}")
+
+# ============================================================
+# CREW SETUP (three fixed agents)
+# ============================================================
+def main():
+    check_virtual_env()
+    check_git_config()
+    
+    force_rmtree(PROJECT_FOLDER)
+    os.makedirs(PROJECT_FOLDER, exist_ok=True)
+    
+    idea = input("Enter your project idea: ")
+    
+    llm = LLM(model=f"ollama/{OLLAMA_MODEL}", base_url=OLLAMA_BASE_URL, api_key="NA")
+    
+    pm = Agent(role="Project Manager", goal="Break down the project idea into technical requirements", backstory="Experienced PM", llm=llm, verbose=True)
+    dev = Agent(role="Lead Developer", goal="Generate full code for the project", backstory="Senior full-stack developer", llm=llm, verbose=True)
+    qa = Agent(role="QA Engineer", goal="Write tests to ensure code quality", backstory="Meticulous tester", llm=llm, verbose=True)
+    
+    task_spec = Task(description=f"Project idea: {idea}. Write a detailed technical spec.", expected_output="Markdown spec", agent=pm)
+    task_code = Task(description="Based on spec, generate full code. Include React, FastAPI, requirements.txt.", expected_output="Code files", agent=dev)
+    task_tests = Task(description="Write unit tests for the backend and frontend.", expected_output="Pytest files", agent=qa)
+    
+    crew = Crew(agents=[pm, dev, qa], tasks=[task_spec, task_code, task_tests], process=Process.sequential, verbose=True)
+    crew.kickoff(inputs={"idea": idea})
+    
+    print("\n💾 Saving outputs...")
+    save_files_from_task_output(str(task_spec.output), "spec", PROJECT_FOLDER)
+    save_files_from_task_output(str(task_code.output), "code", PROJECT_FOLDER)
+    save_files_from_task_output(str(task_tests.output), "tests", PROJECT_FOLDER)
+    
+    if GITHUB_TOKEN and GITHUB_TOKEN != "ghp_YOUR_TOKEN_HERE":
+        repo_name = idea.replace(" ", "-").lower()[:50]
+        repo = create_github_repo(repo_name, f"AI generated project: {idea}")
+        if repo:
+            push_to_github(repo, PROJECT_FOLDER)
+    else:
+        print("ℹ️ GitHub integration skipped.")
+    
+    print(f"\n✅ Complete! Files in {os.path.abspath(PROJECT_FOLDER)}")
+
 if __name__ == "__main__":
-    try:
-        print(f"Starting CrewAI workflow for project idea: '{PROJECT_IDEA}'...")
-        crew.kickoff()
-        print("CrewAI workflow completed successfully.")
-    except Exception as e:
-        print(f"Error running the crew: {str(e)}")
+    main()

@@ -1,0 +1,156 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Start All Services",
+            "dependsOn": [
+                "researcher",
+                "ba",
+                "architect",
+                "pm",
+                "pse",
+                "uiux",
+                "qa",
+                "tech_writer",
+                "summarizer"
+            ],
+            "dependsOrder": "parallel",
+            "problemMatcher": []
+        },
+        {
+            "label": "researcher",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\researcher_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "ba",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\ba_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "architect",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\architect_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "pm",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\pm_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "pse",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\pse_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "uiux",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\uiux_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "qa",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\qa_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "tech_writer",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\tech_writer_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        },
+        {
+            "label": "summarizer",
+            "type": "shell",
+            "command": "powershell",
+            "args": [
+                "-NoExit",
+                "-Command",
+                "& { cd 'C:\\Users\\Syed Izhar\\AgentDevTeam'; .\\.venv\\Scripts\\Activate.ps1; python services\\summarizer_service.py }"
+            ],
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "agents"
+            }
+        }
+    ]
+}

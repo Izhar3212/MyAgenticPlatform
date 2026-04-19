@@ -1,0 +1,13 @@
+﻿# Python
+__pycache__/
+*.pyc
+.venv/
+*.log
+
+# Orchestration state (these are specific to your runs)
+orchestration_state.json
+orchestration_context.md
+outputs/
+
+# Environment variables (this might contain sensitive info)
+.env
